@@ -2,6 +2,7 @@ import { createFileRoute, Link, notFound } from '@tanstack/react-router'
 import { useEffect, useRef, useState } from 'react'
 import { gsap } from '../../lib/smooth-scroll'
 import { PRODUCTS, PROP_FIRMS } from '../../lib/products'
+import { getVariantId, createCheckout } from '../../lib/shopify'
 import ProductImage from '../../components/ProductImage'
 import Header from '../../components/Header'
 import Footer from '../../components/Footer'
@@ -19,6 +20,8 @@ function ProductPage() {
   const { product } = Route.useLoaderData()
   const [activeImg, setActiveImg] = useState(0)
   const [submitted, setSubmitted] = useState(false)
+  const [loading, setLoading] = useState(false)
+  const [checkoutError, setCheckoutError] = useState<string | null>(null)
   const [form, setForm] = useState({
     firm: '',
     name: '',
@@ -38,9 +41,25 @@ function ProductPage() {
     return () => ctx.revert()
   }, [product.slug])
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    setSubmitted(true)
+    setLoading(true)
+    setCheckoutError(null)
+    try {
+      const variantId = await getVariantId(product.shopifyHandle)
+      if (!variantId) throw new Error('Prodotto non trovato su Shopify. Contattaci su Instagram.')
+      const attributes = [
+        { key: 'Prop firm', value: form.firm },
+        { key: 'Nome', value: form.name },
+        { key: 'Importo conto', value: form.conto },
+        ...(form.message ? [{ key: 'Messaggio personalizzato', value: form.message }] : []),
+      ]
+      const checkoutUrl = await createCheckout(variantId, attributes)
+      window.location.href = checkoutUrl
+    } catch (err: any) {
+      setCheckoutError(err.message ?? 'Errore imprevisto. Riprova.')
+      setLoading(false)
+    }
   }
 
   return (
@@ -198,12 +217,22 @@ function ProductPage() {
                       />
                     </div>
 
-                    <button type="submit" className="btn btn-primary w-full justify-center">
-                      Ordina ora — €{product.price}
+                    {checkoutError && (
+                      <p className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-center text-sm text-red-400">
+                        {checkoutError}
+                      </p>
+                    )}
+
+                    <button
+                      type="submit"
+                      disabled={loading}
+                      className="btn btn-primary w-full justify-center disabled:opacity-60 disabled:cursor-not-allowed"
+                    >
+                      {loading ? 'Creazione ordine...' : `Ordina ora — €${product.price}`}
                     </button>
 
                     <p className="text-center text-xs text-[var(--ink-faint)]">
-                      Ti contatteremo entro 24h per confermare i dettagli
+                      Sarai reindirizzato al checkout sicuro Shopify
                     </p>
                   </form>
                 )}

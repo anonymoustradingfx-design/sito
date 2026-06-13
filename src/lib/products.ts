@@ -18,6 +18,7 @@ export interface Product {
   material: string
   features: string[]
   highlight: boolean
+  shopifyHandle: string
 }
 
 export const PRODUCTS: Record<string, Product> = {
@@ -41,6 +42,7 @@ export const PRODUCTS: Record<string, Product> = {
       'Spedizione 5–7 giorni lavorativi',
     ],
     highlight: false,
+    shopifyHandle: 'funded-standard',
   },
   premium: {
     slug: 'premium',
@@ -63,6 +65,7 @@ export const PRODUCTS: Record<string, Product> = {
       'Spedizione 5–7 giorni lavorativi',
     ],
     highlight: true,
+    shopifyHandle: 'funded-premium',
   },
   elite: {
     slug: 'elite',
@@ -86,6 +89,7 @@ export const PRODUCTS: Record<string, Product> = {
       'Spedizione 5–7 giorni lavorativi',
     ],
     highlight: false,
+    shopifyHandle: 'trophy-edition',
   },
 }
 
