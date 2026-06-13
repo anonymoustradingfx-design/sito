@@ -1,5 +1,6 @@
 import fs from 'fs'
 import path from 'path'
+import { rolldown } from 'rolldown'
 
 const OUT = '.vercel/output'
 
@@ -18,14 +19,24 @@ function copyDir(src, dest) {
 }
 copyDir('dist/client', `${OUT}/static`)
 
-// Copy server bundle into function directory
-copyDir('dist/server', `${OUT}/functions/index.func`)
+// Bundle server.js + all dependencies into a single ESM file
+console.log('Bundling server...')
+const bundle = await rolldown({
+  input: 'dist/server/server.js',
+  platform: 'node',
+  resolve: { conditionNames: ['node', 'import', 'default'] },
+})
+await bundle.write({
+  format: 'esm',
+  file: `${OUT}/functions/index.func/server.js`,
+  codeSplitting: false,
+})
+console.log('✓ Server bundled')
 
-// Vercel Node.js handler
+// Vercel Node.js handler wrapper
 fs.writeFileSync(
   `${OUT}/functions/index.func/index.js`,
-  `
-import server from './server.js'
+  `import server from './server.js'
 
 export default async function handler(req, res) {
   const proto = req.headers['x-forwarded-proto'] || 'https'
@@ -47,14 +58,16 @@ export default async function handler(req, res) {
     })
   }
 
-  const request = new Request(url.href, { method: req.method, headers, body: body?.length ? body : undefined })
+  const request = new Request(url.href, {
+    method: req.method,
+    headers,
+    body: body?.length ? body : undefined,
+  })
   const response = await server.fetch(request)
 
   res.statusCode = response.status
   for (const [k, v] of response.headers.entries()) res.setHeader(k, v)
-
-  const buf = Buffer.from(await response.arrayBuffer())
-  res.end(buf)
+  res.end(Buffer.from(await response.arrayBuffer()))
 }
 `,
 )
@@ -65,13 +78,13 @@ fs.writeFileSync(
   JSON.stringify({ runtime: 'nodejs22.x', handler: 'index.js', launcherType: 'Nodejs' }),
 )
 
-// package.json for ESM
+// package.json ESM
 fs.writeFileSync(
   `${OUT}/functions/index.func/package.json`,
   JSON.stringify({ type: 'module' }),
 )
 
-// Vercel routing config
+// Vercel routing
 fs.writeFileSync(
   `${OUT}/config.json`,
   JSON.stringify({
