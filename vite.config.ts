@@ -11,9 +11,7 @@ const config = defineConfig({
   plugins: [
     devtools(),
     tailwindcss(),
-    tanstackStart({
-      server: { preset: process.env.VERCEL ? 'vercel' : 'node' },
-    }),
+    tanstackStart({ server: { preset: 'vercel' } }),
     viteReact(),
   ],
 })
